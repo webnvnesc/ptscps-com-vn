@@ -26,3 +26,18 @@ Production QA confirmed real first-image HTML paint, deferred next image, functi
 - Independent real untouched production Lighthouse is being measured via .github/workflows/ptscps-light-slider-production-lighthouse.yml (3 runs/device). Check actual result before claiming speed increase on production.
 - Preserved the existing SR7 first-image preload MU plugin; it currently references the same first imported image. SR7 remains installed for /e/rollback; **do not claim that its attack surface is completely removed**. Updating and auditing SR7 remains a separate action.
 - Migration copies background image and order, not all SR7 advanced layers, links or animations; new CMS allows adding links/captions manually. End-to-end admin edit of every field after cutover not yet independently QA-tested.
+
+
+## Verified real production Lighthouse after cutover (2026-12-17)
+Both jobs **SUCCESS 3/3 samples** on [Actions run #49996128438](https://github.com/webnvnesc/ptscps-com-vn/actions/runs/49996128438), using unmodified real production HTML and Chrome Lighthouse 13.5.0.
+
+| Device | Performance score median | SI median | FCP median | LCP median | TBT median | CLS median |
+|---|---:|---:|---:|---:|---:|---:|
+| Mobile | 89 | 4803ms | 1828ms | 3253ms | 0ms | 0 |
+| Desktop | 96 | 1894ms | 558ms | 849ms | 0ms | 0.000645 |
+
+Sample variability: mobile SI 4506-6546ms, desktop SI 1841-2460ms. Each production network audit found banner ruby-banner.jpg, but Lighthouse LCP element descriptor was not provided by that version. Do not assert an LCP element from this empty audit field.
+
+**Important nuance**: these 3 raw live runs do **not** prove an SI improvement compared with the historical 2026-11-17 baseline (mobile median ~4360ms, desktop ~1681ms, with entirely different time/runner load); live numbers are slightly higher here. By contrast, the paired same-run browser-only renderer A/B indicated improvement, so there is a plausible performance benefit but the actual production impact needs same-environment comparison and/or 10+ repeats from the user's PSI. No promise of higher Lighthouse score from code size alone.
+
+No rollback after final production success. The user requested immediate live deployment and has a separate backup.
