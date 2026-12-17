@@ -43,3 +43,5 @@ jobs:
             light-slider-ab.log
           retention-days: 21
           if-no-files-found: ignore
+
+# 2026-12-17: retry with SR7 slide 2/3 CMS REST image discovery; old run had only first slide in initial HTML.
