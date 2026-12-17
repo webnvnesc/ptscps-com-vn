@@ -25,6 +25,7 @@ jobs:
       - name: Syntax check
         run: |
           php -l prototype/ptscps-light-slider/ptscps-light-slider.php
+          php -l deploy/ptscps-light-slider-production-bridge.php
           python3 -m py_compile scripts/ptscps-slider-style-update.py
       - uses: actions/setup-node@v4
         with:
@@ -39,7 +40,7 @@ jobs:
         run: node scripts/ptscps-wpsc-clear-html-cache.cjs
       - name: Assert existing 8-case production regression suite
         run: node scripts/ptscps-light-slider-production-qa.cjs
-      - name: Verify contain and identical navigation size on mobile and desktop
+      - name: Verify contain, centered navigation and removed residual spacer on mobile and desktop
         run: |
           node <<'JS'
           const {chromium}=require('playwright');
@@ -51,6 +52,7 @@ jobs:
                 await page.goto('https://ptscps.com.vn/',{waitUntil:'networkidle',timeout:80000});
                 const result=await page.evaluate(()=>{
                   const hero=document.querySelector('.ptscps-light-slider');
+                  const leftover=document.querySelectorAll('.elementor-widget-slider_revolution .rs-p-wp-fix').length;
                   const image=hero?.querySelector('.ptscps-light-slider__slide.is-active img');
                   const prev=hero?.querySelector('.ptscps-light-slider__prev');
                   const next=hero?.querySelector('.ptscps-light-slider__next');
@@ -58,10 +60,10 @@ jobs:
                   const box=image?.closest('picture')?.getBoundingClientRect(), imgRect=image?.getBoundingClientRect(), slide=image?.closest('.ptscps-light-slider__slide');
                   const bg=slide&&getComputedStyle(slide).backgroundImage;
                   const imgHeight=imgRect?.height, boxHeight=box?.height;
-                  return {fit:image&&getComputedStyle(image).objectFit,imgHeight,boxHeight,background:bg,slideTop:slide?.getBoundingClientRect().top,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
+                  return {leftover,fit:image&&getComputedStyle(image).objectFit,imgHeight,boxHeight,background:bg,slideTop:slide?.getBoundingClientRect().top,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
                 });
                 console.log('PTSCPS_SLIDER_STYLE_QA '+JSON.stringify({width,...result}));
-                if(result.fit!=='contain'||Math.abs(result.imgHeight-result.boxHeight)>1||!result.background?.includes('gradient')||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
+                if(result.leftover!==0||result.fit!=='contain'||Math.abs(result.imgHeight-result.boxHeight)>1||!result.background?.includes('gradient')||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
                 await page.close();
               }
             }finally{await browser.close();}
@@ -84,4 +86,4 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-# Explicit geometry assertion for Elementor height:auto clash; use CSS-only background.
+# Guard production removal of only the old SR7 empty p.rs-p-wp-fix spacer.
