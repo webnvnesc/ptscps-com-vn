@@ -27,9 +27,10 @@
       return img || slide.querySelector('img');
     };
     const stop = () => { if (timer) window.clearTimeout(timer); timer = null; };
-    const eligible = () => visible && !paused && !reducedMotion.matches &&
-      !document.hidden && !slider.matches(':hover') &&
-      !slider.contains(document.activeElement);
+    // Hover/focus previously cancelled the timer forever while the pointer
+    // stayed above the hero or after clicking an arrow. Only an explicit
+    // pause, an invisible page/slider, or reduced-motion stops autoplay.
+    const eligible = () => visible && !paused && !reducedMotion.matches && !document.hidden;
     const schedule = () => {
       stop();
       if (eligible()) timer = window.setTimeout(() => advance(1), interval);
@@ -65,16 +66,12 @@
       toggle.textContent = paused ? '▶' : 'Ⅱ';
       schedule();
     });
-    slider.addEventListener('mouseenter', stop);
-    slider.addEventListener('mouseleave', schedule);
-    slider.addEventListener('focusin', stop);
-    slider.addEventListener('focusout', schedule);
     document.addEventListener('visibilitychange', schedule);
     reducedMotion.addEventListener?.('change', schedule);
     const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= .45;
+      visible = entry.isIntersecting && entry.intersectionRatio >= .05;
       schedule();
-    }, {threshold:[0,.45,1]});
+    }, {threshold:[0,.05,1]});
     observer.observe(slider);
     // Deliberately do not preload or decode slides 2+ until navigation.
   }
