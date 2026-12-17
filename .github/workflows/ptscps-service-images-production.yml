@@ -1,0 +1,55 @@
+name: PTSCPS homepage service image optimization guarded release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-service-images-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ptscps-production-service-images
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+      WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax validation
+        run: |
+          php -l deploy/ptscps-home-service-images.php
+          python3 -m py_compile scripts/ptscps-service-images-deploy.py
+          node --check scripts/ptscps-service-images-qa.cjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare Playwright Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Guarded FTP install
+        run: python3 -u scripts/ptscps-service-images-deploy.py deploy
+      - name: Invalidate WordPress HTML cache
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs
+      - name: Browser QA mobile no image requests and desktop right-sized HTML
+        run: node scripts/ptscps-service-images-qa.cjs
+      - name: Roll back on failure
+        if: failure()
+        run: python3 -u scripts/ptscps-service-images-deploy.py rollback
+      - name: Purge HTML after rollback
+        if: failure()
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs || true
+      - name: Preserve rollback manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptscps-service-images-release-state
+          path: service-images-release-state.json
+          retention-days: 30
+          if-no-files-found: ignore
