@@ -83,3 +83,5 @@ jobs:
             ptscps-ls-*.log
           retention-days: 30
           if-no-files-found: ignore
+
+# Retry after strict /-only scoping and removing orphan SR7 bootstrap scripts.
