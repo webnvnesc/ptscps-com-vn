@@ -31,7 +31,7 @@
   visibility:visible;
   pointer-events:auto;
 }
-.ptscps-light-slider img {object-fit:var(--ptscps-image-fit,contain);object-position:center}
+.ptscps-light-slider img {object-fit:var(--ptscps-image-fit,contain);object-position:center;pointer-events:none}
 .ptscps-light-slider__caption {
   position:absolute;
   inset:auto 0 0;
@@ -42,7 +42,7 @@
 }
 .ptscps-light-slider__controls {
   position:absolute;
-  z-index:3;
+  z-index:9999;
   inset:0;
   display:flex;
   align-items:center;
@@ -52,6 +52,9 @@
 }
 .ptscps-light-slider__controls .ptscps-light-slider__prev,
 .ptscps-light-slider__controls .ptscps-light-slider__next {
+  position:relative;
+  z-index:1;
+  pointer-events:auto;
   appearance:none;
   -webkit-appearance:none;
   box-sizing:border-box;
