@@ -1,0 +1,44 @@
+name: PTSCPS lightweight slider post-production Lighthouse verification read-only
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-light-slider-production-lighthouse.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, desktop]
+    env:
+      PTSCPS_LH_DEVICE: ${{ matrix.device }}
+      PTSCPS_LH_COUNT: '3'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chrome Lighthouse at controlled versions
+        run: |
+          printf '%s\n' '{"name":"ptscps-post-slider","version":"1.0.0","private":true,"overrides":{"puppeteer-core":"25.17.0"}}' > package.json
+          npm install --no-save --no-audit --no-fund lighthouse@13.5.0 playwright
+          npx playwright install --with-deps chromium
+      - name: Measure unmodified live production SI LCP FCP TBT CLS three times
+        run: |
+          node --check scripts/ptscps-lighthouse-repeat-10.cjs
+          node scripts/ptscps-lighthouse-repeat-10.cjs > post-light-slider-lighthouse.log 2>&1 || { tail -n 28 post-light-slider-lighthouse.log; exit 1; }
+          grep '^LH_REPEAT_SUMMARY' post-light-slider-lighthouse.log | cut -c1-14500
+      - name: Store measured JSON and independent checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptscps-post-light-slider-${{ matrix.device }}-lighthouse
+          path: |
+            ptscps-repeat-lighthouse-${{ matrix.device }}/
+            post-light-slider-lighthouse.log
+          retention-days: 21
+          if-no-files-found: ignore
