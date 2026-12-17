@@ -55,10 +55,13 @@ jobs:
                   const prev=hero?.querySelector('.ptscps-light-slider__prev');
                   const next=hero?.querySelector('.ptscps-light-slider__next');
                   const a=prev?.getBoundingClientRect(),b=next?.getBoundingClientRect();
-                  return {fit:image&&getComputedStyle(image).objectFit,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
+                  const box=image?.closest('picture')?.getBoundingClientRect(), imgRect=image?.getBoundingClientRect(), slide=image?.closest('.ptscps-light-slider__slide');
+                  const bg=slide&&getComputedStyle(slide).backgroundImage;
+                  const imgHeight=imgRect?.height, boxHeight=box?.height;
+                  return {fit:image&&getComputedStyle(image).objectFit,imgHeight,boxHeight,background:bg,slideTop:slide?.getBoundingClientRect().top,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
                 });
                 console.log('PTSCPS_SLIDER_STYLE_QA '+JSON.stringify({width,...result}));
-                if(result.fit!=='contain'||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
+                if(result.fit!=='contain'||Math.abs(result.imgHeight-result.boxHeight)>1||!result.background?.includes('gradient')||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
                 await page.close();
               }
             }finally{await browser.close();}
@@ -81,4 +84,4 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-# Retry after fixing banner pointer interception and control stacking.
+# Explicit geometry assertion for Elementor height:auto clash; use CSS-only background.
