@@ -80,3 +80,5 @@ jobs:
             ptscps-light-slider-live-qa.json
           retention-days: 14
           if-no-files-found: ignore
+
+# Retry after fixing banner pointer interception and control stacking.
