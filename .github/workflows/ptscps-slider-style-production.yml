@@ -1,0 +1,82 @@
+name: PTSCPS slider contain + arrow alignment production patch
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ptscps-slider-style-production.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ptscps-production-slider
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+      WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        run: |
+          php -l prototype/ptscps-light-slider/ptscps-light-slider.php
+          python3 -m py_compile scripts/ptscps-slider-style-update.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare existing browser QA
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Apply two file patch with reversible backup
+        run: python3 -u scripts/ptscps-slider-style-update.py deploy
+      - name: Purge WP Super Cache
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs
+      - name: Assert existing 8-case production regression suite
+        run: node scripts/ptscps-light-slider-production-qa.cjs
+      - name: Verify contain and identical navigation size on mobile and desktop
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--no-sandbox']});
+            try{
+              for(const width of [412,1440]){
+                const page=await browser.newPage({viewport:{width,height:900}});
+                await page.goto('https://ptscps.com.vn/',{waitUntil:'networkidle',timeout:80000});
+                const result=await page.evaluate(()=>{
+                  const hero=document.querySelector('.ptscps-light-slider');
+                  const image=hero?.querySelector('.ptscps-light-slider__slide.is-active img');
+                  const prev=hero?.querySelector('.ptscps-light-slider__prev');
+                  const next=hero?.querySelector('.ptscps-light-slider__next');
+                  const a=prev?.getBoundingClientRect(),b=next?.getBoundingClientRect();
+                  return {fit:image&&getComputedStyle(image).objectFit,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
+                });
+                console.log('PTSCPS_SLIDER_STYLE_QA '+JSON.stringify({width,...result}));
+                if(result.fit!=='contain'||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
+                await page.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - name: Restore old files if any gate failed
+        if: failure()
+        run: python3 -u scripts/ptscps-slider-style-update.py rollback
+      - name: Purge HTML after rollback
+        if: failure()
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs || true
+      - name: Save QA checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptscps-slider-style-patch-evidence
+          path: |
+            ptscps-slider-style-backup/manifest.json
+            ptscps-light-slider-live-qa.json
+          retention-days: 14
+          if-no-files-found: ignore
