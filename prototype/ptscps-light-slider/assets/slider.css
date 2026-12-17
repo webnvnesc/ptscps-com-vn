@@ -1,11 +1,11 @@
-/* PTSCPS Lightweight Slider v0.1.2; first frame requires zero JavaScript. */
+/* PTSCPS Lightweight Slider v0.1.3; first frame requires zero JavaScript. */
 .ptscps-light-slider {
   position:relative;
   width:100%;
   aspect-ratio:var(--ptscps-slide-ratio,16/5);
   overflow:hidden;
   isolation:isolate;
-  background:#d7e7ef;
+  background:#263c7c;
   margin:0;
   padding:0;
   vertical-align:top;
@@ -28,7 +28,7 @@
   pointer-events:none;
   transition:opacity .35s ease;
   /* Letterbox background is CSS-only: no second image request. */
-  background:linear-gradient(110deg,#e5eef2 0%,#a6c9dc 48%,#d9e9f0 100%);
+  background:#263c7c;
 }
 .ptscps-light-slider__slide.is-active {
   z-index:1;
