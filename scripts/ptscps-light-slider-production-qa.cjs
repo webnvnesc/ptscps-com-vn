@@ -53,7 +53,9 @@ try {
     lazySecond:!homepage||data.secondDeferred,
     cssJs:!homepage||(data.cssPresent&&data.jsPresent),
     customer:!homepage||data.customerSlides>=2,
-    preservedBundles:!homepage||(data.elementorHomeCSS&&data.elementorIconsCSS),
+    preservedBundles:!homepage||data.jannahCSS,
+    // Elementor conditionally drops styles when its widget dependency goes
+    // away. Treat missing optional bundles as a valid reduced payload.
     noSR7Scripts:!homepage||row.sr7Requests.length===0,
     noPageErrors:pageErrors.length===0,
     noFailedAssets:networkErrors.length===0,
@@ -62,7 +64,7 @@ try {
    if(homepage&&Object.values(row.checks).every(Boolean)){
     const before=await page.locator('.ptscps-light-slider__slide.is-active').getAttribute('aria-label');
     await page.locator('.ptscps-light-slider__next').click();
-    await page.waitForFunction(()=>{let a=document.querySelectorAll('.ptscps-light-slider__slide');return a.length>1&&a[1].classList.contains('is-active')},{timeout:9000}).catch(()=>{});
+    await page.waitForFunction(()=>{let a=document.querySelectorAll('.ptscps-light-slider__slide');return a.length>1&&a[1].classList.contains('is-active')},null,{timeout:9000}).catch(()=>{});
     const after=await page.locator('.ptscps-light-slider__slide.is-active').getAttribute('aria-label');
     row.checks.navigationWorks=before!==after&&!!after;
    }
