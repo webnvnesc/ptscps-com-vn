@@ -44,6 +44,22 @@ jobs:
                  scripts:[...document.scripts].filter(e=>e.textContent?.includes(n)).map(e=>e.outerHTML.slice(0,1500))};
               },needle);
               console.log('HOLIDAY_HOME '+JSON.stringify({status:response?.status(),dom:documentInfo,requests:hits}).slice(0,14000));
+              const locationInfo=await p.evaluate(()=>{
+                const img=document.querySelector('img.wp-image-5039');
+                if(!img)return null;
+                const parents=[];
+                for(let x=img,i=0;x&&i<12;x=x.parentElement,i++){
+                  const rect=x.getBoundingClientRect();const style=getComputedStyle(x);
+                  parents.push({tag:x.tagName,id:x.id,classes:(x.className||'').toString().slice(0,260),
+                    dataId:x.getAttribute('data-id'),widgetType:x.getAttribute('data-widget_type'),
+                    display:style.display,visibility:style.visibility,opacity:style.opacity,
+                    width:Math.round(rect.width),height:Math.round(rect.height),
+                    top:Math.round(rect.top),left:Math.round(rect.left)});
+                }
+                return {currentSrc:img.currentSrc,complete:img.complete,naturalWidth:img.naturalWidth,parents};
+              });
+              console.log('HOLIDAY_LOCATION '+JSON.stringify(locationInfo).slice(0,8500));
+
               for(const path of [
                 '/wp-content/uploads/2024/12/banner-1024x204.png',
                 '/wp-json/wp/v2/media?search=banner&per_page=100',
@@ -67,3 +83,5 @@ jobs:
             }finally{await b.close()}
           })().catch(e=>{console.error('HOLIDAY_FATAL '+e.stack);process.exitCode=1})
           JS
+
+# Read-only second pass records Elementor widget and visibility ancestry.
