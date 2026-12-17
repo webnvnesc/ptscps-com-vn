@@ -1,0 +1,85 @@
+name: PTSCPS lightweight CMS slider production deploy guarded
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-light-slider-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ptscps-production-slider
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 46
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+      WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate PHP JS Python before installing anything
+        run: |
+          php -l prototype/ptscps-light-slider/ptscps-light-slider.php
+          php -l deploy/ptscps-light-slider-production-bridge.php
+          python3 -m py_compile scripts/ptscps-light-slider-production-deploy.py
+          node --check scripts/ptscps-light-slider-admin-cutover.cjs
+          node --check scripts/ptscps-light-slider-production-qa.cjs
+          node --check prototype/ptscps-light-slider/assets/slider.js
+          node --check prototype/ptscps-light-slider/assets/admin.js
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Deploy standalone WP plugin and reversible MU bridge via FTPS
+        run: |
+          python3 -u scripts/ptscps-light-slider-production-deploy.py deploy > ptscps-ls-ftps.log 2>&1 || { tail -n 22 ptscps-ls-ftps.log; exit 1; }
+          grep '^LIGHT_SLIDER_FTPS_DEPLOY_OK' ptscps-ls-ftps.log
+      - name: Import SR7 slide media to custom CMS and activate frontend
+        run: |
+          node scripts/ptscps-light-slider-admin-cutover.cjs enable > ptscps-ls-admin.log 2>&1 || { tail -n 22 ptscps-ls-admin.log; exit 1; }
+          grep '^LIGHT_SLIDER_ADMIN_SUCCESS' ptscps-ls-admin.log
+      - name: Clear WordPress Super Cache public HTML
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            if node scripts/ptscps-wpsc-clear-html-cache.cjs > ptscps-ls-purge.log 2>&1; then ok=1; break; fi
+            tail -n 5 ptscps-ls-purge.log
+            sleep 4
+          done
+          test "${ok}" -eq 1
+          grep '^WPSC_PURGE_CLICKED' ptscps-ls-purge.log
+      - name: Assert new hero, image loading, navigation and no native SR7 scripts
+        run: |
+          node scripts/ptscps-light-slider-production-qa.cjs > ptscps-ls-qa.log 2>&1 || { tail -n 38 ptscps-ls-qa.log; exit 1; }
+          grep '^LIGHT_SLIDER_LIVE_SUMMARY' ptscps-ls-qa.log
+      - name: Immediately re-enable old SR7 front end if any gate fails
+        if: failure()
+        continue-on-error: true
+        run: |
+          node scripts/ptscps-light-slider-admin-cutover.cjs disable > ptscps-ls-disable.log 2>&1 || { tail -n 24 ptscps-ls-disable.log; exit 1; }
+          grep '^LIGHT_SLIDER_ADMIN_SUCCESS' ptscps-ls-disable.log
+      - name: Remove only this release bridge and plugin files on failed gate
+        if: failure()
+        run: python3 -u scripts/ptscps-light-slider-production-deploy.py rollback
+      - name: Purge cached HTML after rollback
+        if: failure()
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs || true
+      - name: Archive checksum state and browser QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptscps-lightweight-slider-production-checkpoint
+          path: |
+            ptscps-light-slider-deploy-state.json
+            ptscps-light-slider-admin-cutover.json
+            ptscps-light-slider-live-qa.json
+            ptscps-ls-*.log
+          retention-days: 30
+          if-no-files-found: ignore
