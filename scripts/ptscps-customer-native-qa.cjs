@@ -14,7 +14,7 @@ for(const cfg of [{name:'mobile',width:412,height:850,mobile:true},{name:'deskto
    const native=el.querySelector('.ptscps-customer-native'),track=el.querySelector('.ptscps-customer-native__track');
    return {native:!!native,images:el.querySelectorAll('.ptscps-customer-native__item img').length,
      swiper:el.querySelectorAll('.swiper,.swiper-slide').length,arrowCount:el.querySelectorAll('.ptscps-customer-native__arrow').length,
-     allDimensions:[...el.querySelectorAll('.ptscps-customer-native__item img')].every(i=>Number(i.width)>0&&Number(i.height)>0),
+     allDimensions:[...el.querySelectorAll('.ptscps-customer-native__item img')].every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0),
      total:track?.scrollWidth,viewport:track?.clientWidth,
      docWidth:document.documentElement.scrollWidth,screen:innerWidth,rect:el.getBoundingClientRect().height};
  });
