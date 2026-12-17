@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarded in-place update of PTSCPS lightweight slider (2 files only).
+"""Guarded in-place update of PTSCPS lightweight slider files.
 Back up existing bytes locally and restore on failure; no CMS data writes.
 """
 import ftplib, hashlib, io, json, os, pathlib, sys, uuid
@@ -8,6 +8,7 @@ ROOT="/domains/ptscps.com.vn/public_html"
 MAPPING={
  "prototype/ptscps-light-slider/ptscps-light-slider.php":ROOT+"/wp-content/plugins/ptscps-light-slider/ptscps-light-slider.php",
  "prototype/ptscps-light-slider/assets/slider.css":ROOT+"/wp-content/plugins/ptscps-light-slider/assets/slider.css",
+ "deploy/ptscps-light-slider-production-bridge.php":ROOT+"/wp-content/mu-plugins/ptscps-light-slider-production-bridge.php",
 }
 BACKUP=pathlib.Path("ptscps-slider-style-backup")
 def sha(x): return hashlib.sha256(x).hexdigest()
