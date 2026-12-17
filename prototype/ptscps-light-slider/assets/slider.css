@@ -1,11 +1,14 @@
-/* PTSCPS Lightweight Slider v0.1.1; first frame requires zero JavaScript. */
+/* PTSCPS Lightweight Slider v0.1.2; first frame requires zero JavaScript. */
 .ptscps-light-slider {
   position:relative;
   width:100%;
   aspect-ratio:var(--ptscps-slide-ratio,16/5);
   overflow:hidden;
   isolation:isolate;
-  background:#fff;
+  background:#d7e7ef;
+  margin:0;
+  padding:0;
+  vertical-align:top;
 }
 .ptscps-light-slider__track,
 .ptscps-light-slider__slide,
@@ -24,6 +27,8 @@
   visibility:hidden;
   pointer-events:none;
   transition:opacity .35s ease;
+  /* Letterbox background is CSS-only: no second image request. */
+  background:linear-gradient(110deg,#e5eef2 0%,#a6c9dc 48%,#d9e9f0 100%);
 }
 .ptscps-light-slider__slide.is-active {
   z-index:1;
@@ -31,7 +36,32 @@
   visibility:visible;
   pointer-events:auto;
 }
-.ptscps-light-slider img {object-fit:var(--ptscps-image-fit,contain);object-position:center;pointer-events:none}
+/* Elementor sets .elementor img { height:auto }, overriding our geometry.
+ * Keep the picture and image fixed to the already-reserved slide box so
+ * object-fit:contain truly letterboxes without cropping or layout shifts. */
+.ptscps-light-slider .ptscps-light-slider__slide picture {
+  display:block;
+  height:100%;
+  width:100%;
+  margin:0;
+  padding:0;
+  line-height:0;
+}
+.ptscps-light-slider .ptscps-light-slider__slide picture > img {
+  display:block;
+  box-sizing:border-box;
+  width:100% !important;
+  height:100% !important;
+  min-width:0;
+  max-width:none !important;
+  min-height:0;
+  margin:0 !important;
+  padding:0 !important;
+  object-fit:var(--ptscps-image-fit,contain);
+  object-position:center;
+  vertical-align:top;
+  pointer-events:none;
+}
 .ptscps-light-slider__caption {
   position:absolute;
   inset:auto 0 0;
@@ -130,3 +160,6 @@ body.home .ptscps-light-slider {aspect-ratio:652 / 321}
 @media(max-width:767px) {
   body.home .ptscps-light-slider {aspect-ratio:382 / 202}
 }
+
+/* Avoid the inline-block baseline gap Elementor may inject around its widget. */
+body.home .elementor-widget-container > .ptscps-light-slider {display:block;vertical-align:top;margin-block:0;}
