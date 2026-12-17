@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PTSCPS Lightweight Slider (Prototype)
  * Description: CMS-managed, progressive-enhancement image carousel with no jQuery, canvas or slider library.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires PHP: 7.4
  * Text Domain: ptscps-light-slider
  *
@@ -15,7 +15,7 @@ final class PTSCPS_Light_Slider {
     private const POST_TYPE = 'ptscps_slide';
     private const NONCE_NAME = '_ptscps_slide_nonce';
     private const NONCE_ACTION = 'ptscps_save_slide';
-    private const VERSION = '0.1.0';
+    private const VERSION = '0.1.1';
     private static $render_count = 0;
 
     public static function boot(): void {
@@ -115,6 +115,8 @@ final class PTSCPS_Light_Slider {
         $url = (string) get_post_meta($post->ID, '_ptscps_href', true);
         $alt = (string) get_post_meta($post->ID, '_ptscps_alt', true);
         $caption = (string) get_post_meta($post->ID, '_ptscps_caption', true);
+        $fit = (string) get_post_meta($post->ID, '_ptscps_image_fit', true);
+        $fit = in_array($fit, ['contain', 'cover'], true) ? $fit : 'contain';
         echo '<p>Ảnh đầu tiên được tải trực tiếp từ HTML. Các slide còn lại chỉ tải khi cần chuyển ảnh.</p>';
         foreach ([
             'desktop' => ['Ảnh desktop', $desktop],
@@ -137,6 +139,12 @@ final class PTSCPS_Light_Slider {
         echo '<input type="text" name="ptscps_alt" style="width:100%" value="' . esc_attr($alt) . '"></label></p>';
         echo '<p><label><strong>Chú thích ngắn</strong><br>';
         echo '<input type="text" name="ptscps_caption" style="width:100%" value="' . esc_attr($caption) . '"></label></p>';
+        echo '<p><label><strong>Chế độ hiển thị ảnh</strong><br>';
+        echo '<select name="ptscps_image_fit" style="min-width:220px">';
+        foreach (['contain' => 'Contain – hiển thị toàn bộ ảnh', 'cover' => 'Cover – lấp đầy, có thể cắt ảnh'] as $value => $label) {
+            echo '<option value="' . esc_attr($value) . '"' . selected($fit, $value, false) . '>' . esc_html($label) . '</option>';
+        }
+        echo '</select></label><br><small>Áp dụng riêng cho slide này. Mặc định Contain; không cần thay ảnh khi chuyển chế độ.</small></p>';
         echo '<p>Để đổi thứ tự, sửa trường <strong>Thứ tự</strong> (Order) trong phần Thuộc tính trang. Để ẩn slide, chuyển trạng thái sang Bản nháp.</p>';
     }
 
@@ -188,6 +196,8 @@ final class PTSCPS_Light_Slider {
             $value = $key === 'href' ? esc_url_raw($raw) : sanitize_text_field($raw);
             update_post_meta($post_id, '_ptscps_' . $key, $value);
         }
+        $fit = isset($_POST['ptscps_image_fit']) && is_scalar($_POST['ptscps_image_fit']) ? sanitize_key(wp_unslash($_POST['ptscps_image_fit'])) : 'contain';
+        update_post_meta($post_id, '_ptscps_image_fit', in_array($fit, ['contain', 'cover'], true) ? $fit : 'contain');
         if ($post->post_status === 'publish') {
             self::schedule_public_cache_purge();
         }
@@ -227,6 +237,7 @@ final class PTSCPS_Light_Slider {
                 'href' => (string) get_post_meta($post->ID, '_ptscps_href', true),
                 'alt' => (string) get_post_meta($post->ID, '_ptscps_alt', true),
                 'caption' => (string) get_post_meta($post->ID, '_ptscps_caption', true),
+                'fit' => get_post_meta($post->ID, '_ptscps_image_fit', true) === 'cover' ? 'cover' : 'contain',
             ];
         }
         if (!$slides) {
@@ -266,6 +277,7 @@ final class PTSCPS_Light_Slider {
             $fallback = esc_url($img[0]);
             echo '<div class="ptscps-light-slider__slide' . ($first ? ' is-active' : '') . '"';
             echo ' role="group" aria-roledescription="slide"';
+            echo ' style="--ptscps-image-fit:' . esc_attr($slide['fit']) . '"';
             echo ' aria-label="' . esc_attr(($index + 1) . ' / ' . count($slides)) . '"';
             if (!$first) {
                 echo ' aria-hidden="true" inert';
@@ -310,8 +322,9 @@ final class PTSCPS_Light_Slider {
         echo '</div>';
         if (count($slides) > 1) {
             echo '<div class="ptscps-light-slider__controls">';
-            echo '<button class="ptscps-light-slider__prev" type="button" aria-label="Ảnh trước">‹</button>';
-            echo '<button class="ptscps-light-slider__next" type="button" aria-label="Ảnh tiếp theo">›</button>';
+            $chevron = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            echo '<button class="ptscps-light-slider__prev" type="button" aria-label="Ảnh trước">' . $chevron . '</button>';
+            echo '<button class="ptscps-light-slider__next" type="button" aria-label="Ảnh tiếp theo">' . $chevron . '</button>';
             echo '<button class="ptscps-light-slider__toggle" type="button" aria-label="Tạm dừng tự động chuyển ảnh" aria-pressed="false">Ⅱ</button>';
             echo '</div>';
         }
