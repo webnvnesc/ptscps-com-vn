@@ -1,0 +1,55 @@
+name: PTSCPS seasonal banner visibility CMS release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-seasonal-banner-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ptscps-seasonal-banner-release
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+      WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax validation
+        run: |
+          php -l deploy/ptscps-seasonal-banner-visibility.php
+          python3 -m py_compile scripts/ptscps-seasonal-banner-deploy.py
+          node --check scripts/ptscps-seasonal-banner-qa.cjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Deploy isolated MU toggle
+        run: python3 -u scripts/ptscps-seasonal-banner-deploy.py deploy
+      - name: Purge WordPress HTML cache
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs
+      - name: Verify no hidden seasonal banner downloads
+        run: node scripts/ptscps-seasonal-banner-qa.cjs
+      - name: Automatic rollback when gates fail
+        if: failure()
+        run: python3 -u scripts/ptscps-seasonal-banner-deploy.py rollback
+      - name: Purge cache after rollback
+        if: failure()
+        run: node scripts/ptscps-wpsc-clear-html-cache.cjs || true
+      - name: Save deployment manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptscps-seasonal-banner-rollback-manifest
+          path: seasonal-banner-release-state.json
+          retention-days: 30
+          if-no-files-found: ignore
