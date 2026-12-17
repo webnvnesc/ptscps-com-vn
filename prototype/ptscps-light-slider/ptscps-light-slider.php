@@ -20,10 +20,35 @@ final class PTSCPS_Light_Slider {
 
     public static function boot(): void {
         add_action('init', [__CLASS__, 'register_type']);
+        add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_critical_css'], 9);
         add_action('add_meta_boxes', [__CLASS__, 'meta_boxes']);
         add_action('save_post_' . self::POST_TYPE, [__CLASS__, 'save_slide'], 10, 2);
         add_action('admin_enqueue_scripts', [__CLASS__, 'admin_assets']);
         add_shortcode('ptscps_light_slider', [__CLASS__, 'shortcode']);
+    }
+
+    /**
+     * Publish the tiny critical slider CSS in <head> before the first hero
+     * image paints. Enqueueing only inside a body shortcode is too late.
+     * The Elementor homepage can embed the shortcode in its saved JSON;
+     * we intentionally allow a ~2KB stylesheet on the home template.
+     */
+    public static function enqueue_critical_css(): void {
+        if (is_admin() || is_feed()) {
+            return;
+        }
+        $page = get_queried_object();
+        $in_page = $page instanceof \WP_Post
+            && has_shortcode((string) $page->post_content, 'ptscps_light_slider');
+        if (!is_front_page() && !$in_page) {
+            return;
+        }
+        wp_enqueue_style(
+            'ptscps-light-slider',
+            plugins_url('assets/slider.css', __FILE__),
+            [],
+            self::VERSION
+        );
     }
 
     public static function register_type(): void {
@@ -230,10 +255,20 @@ final class PTSCPS_Light_Slider {
             echo '<picture>';
             if ($mobile && $mobile[0]) {
                 echo '<source media="(max-width:767px)" ';
-                echo ($first ? 'srcset="' : 'data-srcset="') . esc_url($mobile[0]) . '">';
+                $srcset = $mobile_srcset ?: $mobile[0];
+                echo ($first ? 'srcset="' : 'data-srcset="') . esc_attr($srcset) . '" sizes="100vw">';
             }
+            $desktop_srcset = wp_get_attachment_image_srcset($slide['id'], 'full');
+            $mobile_srcset = $slide['mobile']
+                ? wp_get_attachment_image_srcset($slide['mobile'], 'full') : false;
             echo '<img alt="' . esc_attr($alt) . '" width="' . esc_attr((string) $img[1]) . '"';
-            echo ' height="' . esc_attr((string) $img[2]) . '"';
+            echo ' height="' . esc_attr((string) $img[2]) . '" sizes="100vw"';
+            if ($first && $desktop_srcset) {
+                echo ' srcset="' . esc_attr($desktop_srcset) . '"';
+            }
+            if (!$first && $desktop_srcset) {
+                echo ' data-srcset="' . esc_attr($desktop_srcset) . '"';
+            }
             if ($first) {
                 echo ' src="' . $fallback . '" loading="eager" fetchpriority="high" decoding="async"';
             } else {
