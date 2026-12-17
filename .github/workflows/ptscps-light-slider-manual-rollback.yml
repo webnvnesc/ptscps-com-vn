@@ -1,0 +1,33 @@
+name: PTSCPS restore Slider Revolution homepage (manual rollback)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ptscps-production-slider
+  cancel-in-progress: false
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+      WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Disable custom public hero through authenticated CMS toggle
+        run: node scripts/ptscps-light-slider-admin-cutover.cjs disable
+      - name: Purge WP Super Cache so native SR7 is shown again
+        run: |
+          ok=0
+          for attempt in 1 2 3; do
+            if node scripts/ptscps-wpsc-clear-html-cache.cjs; then ok=1; break; fi
+            sleep 4
+          done
+          test "${ok}" -eq 1
