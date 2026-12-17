@@ -6,7 +6,7 @@
  * Requires PHP: 7.4
  * Text Domain: ptscps-light-slider
  *
- * PROTOTYPE ONLY. Do not install over Slider Revolution without an approved
+ * Production-capable code; migration bridge controls installation/switch separately. Do not install over Slider Revolution without an approved
  * content migration, equivalent responsive-image QA, and controlled A/B test.
  */
 defined('ABSPATH') || exit;
@@ -274,15 +274,15 @@ final class PTSCPS_Light_Slider {
             if ($slide['href']) {
                 echo '<a class="ptscps-light-slider__link" href="' . esc_url($slide['href']) . '">';
             }
+            $desktop_srcset = wp_get_attachment_image_srcset($slide['id'], 'full');
+            $mobile_srcset = $slide['mobile']
+                ? wp_get_attachment_image_srcset($slide['mobile'], 'full') : false;
             echo '<picture>';
             if ($mobile && $mobile[0]) {
                 echo '<source media="(max-width:767px)" ';
                 $srcset = $mobile_srcset ?: $mobile[0];
                 echo ($first ? 'srcset="' : 'data-srcset="') . esc_attr($srcset) . '" sizes="100vw">';
             }
-            $desktop_srcset = wp_get_attachment_image_srcset($slide['id'], 'full');
-            $mobile_srcset = $slide['mobile']
-                ? wp_get_attachment_image_srcset($slide['mobile'], 'full') : false;
             echo '<img alt="' . esc_attr($alt) . '" width="' . esc_attr((string) $img[1]) . '"';
             echo ' height="' . esc_attr((string) $img[2]) . '" sizes="100vw"';
             if ($first && $desktop_srcset) {
