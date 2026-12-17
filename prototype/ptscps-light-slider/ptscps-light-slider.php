@@ -23,6 +23,7 @@ final class PTSCPS_Light_Slider {
         add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_critical_css'], 9);
         add_action('add_meta_boxes', [__CLASS__, 'meta_boxes']);
         add_action('save_post_' . self::POST_TYPE, [__CLASS__, 'save_slide'], 10, 2);
+        add_action('transition_post_status', [__CLASS__, 'status_changed'], 10, 3);
         add_action('admin_enqueue_scripts', [__CLASS__, 'admin_assets']);
         add_shortcode('ptscps_light_slider', [__CLASS__, 'shortcode']);
     }
@@ -49,6 +50,28 @@ final class PTSCPS_Light_Slider {
             [],
             self::VERSION
         );
+    }
+
+    private static function schedule_public_cache_purge(): void {
+        static $queued = false;
+        if ($queued) {
+            return;
+        }
+        $queued = true;
+        add_action('shutdown', static function (): void {
+            if (function_exists('wp_cache_clear_cache')) {
+                wp_cache_clear_cache();
+            }
+        }, PHP_INT_MAX);
+    }
+
+    public static function status_changed(string $new, string $old, \WP_Post $post): void {
+        if ($post->post_type !== self::POST_TYPE || $new === $old) {
+            return;
+        }
+        if ($new === 'publish' || $old === 'publish') {
+            self::schedule_public_cache_purge();
+        }
     }
 
     public static function register_type(): void {
@@ -165,13 +188,12 @@ final class PTSCPS_Light_Slider {
             $value = $key === 'href' ? esc_url_raw($raw) : sanitize_text_field($raw);
             update_post_meta($post_id, '_ptscps_' . $key, $value);
         }
+        if ($post->post_status === 'publish') {
+            self::schedule_public_cache_purge();
+        }
     }
 
     public static function shortcode($attributes = []): string {
-        if (is_admin() && !wp_doing_ajax()) {
-            // Real editor previews use their normal public render path.
-            return '';
-        }
         $options = shortcode_atts([
             'ratio' => '16/5',
             'interval' => '5500',
