@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PTSCPS Lightweight Slider (Prototype)
  * Description: CMS-managed, progressive-enhancement image carousel with no jQuery, canvas or slider library.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires PHP: 7.4
  * Text Domain: ptscps-light-slider
  *
@@ -15,7 +15,7 @@ final class PTSCPS_Light_Slider {
     private const POST_TYPE = 'ptscps_slide';
     private const NONCE_NAME = '_ptscps_slide_nonce';
     private const NONCE_ACTION = 'ptscps_save_slide';
-    private const VERSION = '0.1.1';
+    private const VERSION = '0.1.2';
     private static $render_count = 0;
 
     public static function boot(): void {
