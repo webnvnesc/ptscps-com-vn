@@ -56,3 +56,5 @@ jobs:
           if-no-files-found: ignore
 
 # Retry with valid HTML width/height attribute assertion for offscreen lazy images.
+
+# Bounded FTPS reconnect retry on transient network timeout.
