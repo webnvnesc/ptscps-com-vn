@@ -80,3 +80,11 @@
 @media(prefers-reduced-motion:reduce) {
   .ptscps-light-slider__slide {transition:none}
 }
+
+/* Preserve measured PTSCPS native homepage banner geometry during migration.
+ * Desktop native = 652x321; mobile native = 382x202. Keeps the surrounding
+ * Elementor grid from shifting when the native module is replaced. */
+body.home .ptscps-light-slider {aspect-ratio:652 / 321}
+@media(max-width:767px) {
+  body.home .ptscps-light-slider {aspect-ratio:382 / 202}
+}
