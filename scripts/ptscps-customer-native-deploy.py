@@ -2,7 +2,7 @@
 """Deploy exactly three native customer carousel assets through FTPS.
 No WordPress DB/editor mutation. Checksum-gated rollback of only this release.
 """
-import ftplib,io,hashlib,json,os,uuid,pathlib,sys
+import ftplib,io,hashlib,json,os,uuid,pathlib,sys,time,socket
 from urllib.parse import urlsplit
 ROOT='/domains/ptscps.com.vn/public_html'
 FILES=['ptscps-customer-native.php','ptscps-customer-native.css','ptscps-customer-native.js']
@@ -11,8 +11,18 @@ STATE=pathlib.Path('ptscps-customer-native-release-state.json')
 def sha(x):return hashlib.sha256(x).hexdigest()
 def connect():
   raw=os.environ['FTP_SERVER'];u=urlsplit(raw if '://' in raw else '//'+raw)
-  f=ftplib.FTP_TLS(timeout=35);f.connect(u.hostname,u.port or 21,timeout=35)
-  f.auth();f.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD']);f.prot_p();f.set_pasv(True)
+  f=None
+  for attempt in range(3):
+    try:
+      f=ftplib.FTP_TLS(timeout=35);f.connect(u.hostname,u.port or 21,timeout=35)
+      f.auth();f.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD']);f.prot_p();f.set_pasv(True)
+      break
+    except (TimeoutError, socket.timeout, OSError, ftplib.Error) as e:
+      print('CUSTOMER_NATIVE_FTPS_RETRY '+str(attempt+1)+' '+type(e).__name__,flush=True)
+      try:f.close()
+      except Exception:pass
+      if attempt==2:raise
+      time.sleep(5)
   f.cwd(ROOT)
   if not {'wp-content','wp-admin','wp-includes','index.php'}.issubset({x.rstrip('/').split('/')[-1] for x in f.nlst()}):raise RuntimeError('Wrong WordPress root')
   return f
