@@ -1,0 +1,41 @@
+name: PTSCPS customer carousel markup discovery read only
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-customer-native-discovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({args:['--no-sandbox']});
+            try {
+              const p=await b.newPage({viewport:{width:1440,height:900}});
+              await p.goto('https://ptscps.com.vn/',{waitUntil:'domcontentloaded',timeout:75000});
+              const obj=await p.evaluate(()=>{
+                const el=document.querySelector('.elementor-element-ed1c7da');
+                const outer=el?.outerHTML||'';
+                const host=el?.closest('.elementor-widget')?.outerHTML||'';
+                const images=[...(el?.querySelectorAll('img')||[])];
+                return {length:outer.length,html:outer.slice(0,12000),
+                classes:el?.className,images:images.length,unique:[...new Set(images.map(i=>i.currentSrc||i.src))].length,
+                buttons:[...(el?.querySelectorAll('button,[role=button]')||[])].map(e=>({classes:e.className,outer:e.outerHTML.slice(0,550)})).slice(0,6)};
+              });
+              console.log('CUSTOMER_DOM '+JSON.stringify(obj));
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
