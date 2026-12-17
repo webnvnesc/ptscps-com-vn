@@ -16,7 +16,14 @@
       const img = slide.querySelector('img[data-src]');
       const source = slide.querySelector('source[data-srcset]');
       if (source) { source.srcset = source.dataset.srcset; source.removeAttribute('data-srcset'); }
-      if (img) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+      if (img) {
+        if (img.dataset.srcset) {
+          img.srcset = img.dataset.srcset;
+          img.removeAttribute('data-srcset');
+        }
+        img.src = img.dataset.src;
+        img.removeAttribute('data-src');
+      }
       return img || slide.querySelector('img');
     };
     const stop = () => { if (timer) window.clearTimeout(timer); timer = null; };
