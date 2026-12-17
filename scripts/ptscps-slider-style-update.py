@@ -8,6 +8,7 @@ ROOT="/domains/ptscps.com.vn/public_html"
 MAPPING={
  "prototype/ptscps-light-slider/ptscps-light-slider.php":ROOT+"/wp-content/plugins/ptscps-light-slider/ptscps-light-slider.php",
  "prototype/ptscps-light-slider/assets/slider.css":ROOT+"/wp-content/plugins/ptscps-light-slider/assets/slider.css",
+ "prototype/ptscps-light-slider/assets/slider.js":ROOT+"/wp-content/plugins/ptscps-light-slider/assets/slider.js",
  "deploy/ptscps-light-slider-production-bridge.php":ROOT+"/wp-content/mu-plugins/ptscps-light-slider-production-bridge.php",
 }
 BACKUP=pathlib.Path("ptscps-slider-style-backup")
