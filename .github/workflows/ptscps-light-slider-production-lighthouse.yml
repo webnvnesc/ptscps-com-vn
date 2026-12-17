@@ -44,3 +44,5 @@ jobs:
           if-no-files-found: ignore
 
 # Read-only repeat on 2026-12-17 after autoplay 0.1.3; SI diagnostic, no deploy.
+
+# Read-only post-native-customer-slider SI verification, 2026-12-17.
