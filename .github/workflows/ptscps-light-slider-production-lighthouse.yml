@@ -42,3 +42,5 @@ jobs:
             post-light-slider-lighthouse.log
           retention-days: 21
           if-no-files-found: ignore
+
+# Read-only repeat on 2026-12-17 after autoplay 0.1.3; SI diagnostic, no deploy.
