@@ -1,0 +1,17 @@
+name: PTSCPS read native slider inline bootstrap (readonly)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-sr7-inline-readonly-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m py_compile scripts/ptscps-sr7-inline-readonly-audit.py
+          python3 -u scripts/ptscps-sr7-inline-readonly-audit.py
