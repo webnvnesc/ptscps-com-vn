@@ -26,7 +26,7 @@ const cleanSrc=url=>{
    u.pathname.startsWith('/wp-content/uploads/')&&/\.(?:png|jpe?g|webp|avif)$/i.test(u.pathname)?u.href:null
  }catch{return null}
 };
-function transform(html,mode,height){
+function transform(html,mode,height,extraImages=[]){
  const $=load(html);
  $('head').prepend('<meta name="ptscps-slider-lab" content="'+mode+'">');
  const module=$('sr7-module#SR7_1_1').first();
@@ -38,7 +38,10 @@ function transform(html,mode,height){
  const natives=module.find('sr7-slide').toArray().map(x=>{
    return cleanSrc($(x).find('sr7-bg noscript img').first().attr('src'))
  }).filter(Boolean);
- if(natives.length<2)throw Error('Cannot identify at least two real native slide images');
+ for(const u of extraImages){
+  if(!natives.includes(u))natives.push(u);
+ }
+ if(natives.length<2)throw Error('Missing later slide images even after read-only SR7 REST API: '+JSON.stringify({native:natives,extras:extraImages}));
  const audit={mode,images:natives.slice(0,4),scripts:[],css:[],inline:[],height};
  if(mode==='light'){
   // Keep native surrounding Elementor geometry and source image order.
@@ -86,7 +89,7 @@ function transform(html,mode,height){
  }
  return {html:$.html(),first,audit};
 }
-async function measure(mode,cycle,html,geometry) {
+async function measure(mode,cycle,html,geometry,extraImages) {
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ptscps-sr7-light-ab-'));
  const port=11000+((process.pid+cycle*43+(mode==='light'?71:0))%30000);
  let child=null,browser=null,ctx=null;
@@ -109,7 +112,7 @@ async function measure(mode,cycle,html,geometry) {
   if(!ready)throw Error('No CDP');
   browser=await chromium.connectOverCDP('http://127.0.0.1:'+port);
   ctx=browser.contexts()[0];
-  const patched=transform(html,mode,geometry.height);
+  const patched=transform(html,mode,geometry.height,extraImages);
   report.patch=patched.audit;
   await ctx.route('https://ptscps.com.vn/**',async route=>{
    const req=route.request();
@@ -192,13 +195,37 @@ async function measure(mode,cycle,html,geometry) {
 }
 async function main(){
  const prep=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
- let html,geometry;
+ let html,geometry,extraImages=[];
  try{
   const ctx=await prep.newContext({viewport:{width:device==='mobile'?412:1440,
    height:device==='mobile'?850:900},isMobile:device==='mobile',deviceScaleFactor:1});
   const request=await ctx.request.get(BASE,{timeout:55000});
   if(request.status()!==200)throw Error('Origin HTML not available');
   html=await request.text();
+  // SR7 initially includes only slide one in markup, then hydrates 2/3 using
+  // its existing public, read-only REST endpoints. Fetch the same CMS data.
+  const first=(()=>{const $=load(html);const el=$('sr7-module#SR7_1_1').first();return cleanSrc(el.attr('data-ptscps-poster')||
+    $('link[data-ptscps-sr7-first-preload]').attr('href')||
+    el.find('sr7-slide').first().find('noscript img').attr('src'));})();
+  if(!first)throw Error('Could not discover first CMS banner');
+  for(const id of [2,3]){
+   const u=BASE+'wp-json/sliderrevolution/sliders/1?srengine=7&slideid='+id;
+   try {
+    const response=await ctx.request.get(u,{timeout:25000});
+    const data=await response.text();
+    const normalized=data.replaceAll('\\\\/','/').replaceAll('\\/','/');
+    const matches=normalized.match(/https?:\\/\\/ptscps\\.com\\.vn\\/wp-content\\/uploads\\/[^"'\\s<>,}]+?\\.(?:png|jpe?g|webp|avif)/gi)||[];
+    const candidates=matches.map(cleanSrc).filter(Boolean).filter(x=>x!==first);
+    if(response.status()===200&&candidates.length){
+      const picked=candidates[0];
+      if(!extraImages.includes(picked))extraImages.push(picked);
+    }
+    console.log('PTSCPS_LIGHT_AB_SLIDE_API '+JSON.stringify({id,http:response.status(),bytes:data.length,images:candidates.slice(0,5),selected:extraImages.at(-1)||null}));
+   } catch(e) {
+    console.log('PTSCPS_LIGHT_AB_SLIDE_API_ERROR '+JSON.stringify({id,error:String(e).slice(0,200)}));
+   }
+  }
+  console.log('PTSCPS_LIGHT_AB_IMAGES '+JSON.stringify({first,additional:extraImages}));
   const page=await ctx.newPage();
   await page.goto(BASE,{waitUntil:'domcontentloaded',timeout:75000});
   geometry=await page.evaluate(()=>{
@@ -208,13 +235,14 @@ async function main(){
   await ctx.close();
  }finally{await prep.close()}
  if(geometry.height<140)throw Error('Native slider has no measurable geometry');
+ if(!extraImages.length)throw Error('Cannot benchmark multi-slide slider without live second slide CMS image');
  const order=cycle=>cycle%2?['light','native']:['native','light'];
  const rows=[];
  for(let cycle=0;cycle<cycles;cycle++){
   for(const mode of order(cycle)){
    let row;
    for(let attempt=0;attempt<2;attempt++){
-    row=await measure(mode,cycle+1,html,geometry);
+    row=await measure(mode,cycle+1,html,geometry,extraImages);
     if(row.ok)break;
    }
    rows.push(row);
