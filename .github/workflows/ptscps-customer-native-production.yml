@@ -54,3 +54,5 @@ jobs:
           path: ptscps-customer-native-release-state.json
           retention-days: 30
           if-no-files-found: ignore
+
+# Retry with valid HTML width/height attribute assertion for offscreen lazy images.
