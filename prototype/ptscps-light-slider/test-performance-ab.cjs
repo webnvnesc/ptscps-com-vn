@@ -213,8 +213,8 @@ async function main(){
    try {
     const response=await ctx.request.get(u,{timeout:25000});
     const data=await response.text();
-    const normalized=data.replaceAll('\\\\/','/').replaceAll('\\/','/');
-    const matches=normalized.match(/https?:\\/\\/ptscps\\.com\\.vn\\/wp-content\\/uploads\\/[^"'\\s<>,}]+?\\.(?:png|jpe?g|webp|avif)/gi)||[];
+    const normalized=data.replace(/\\\//g,'/');
+    const matches=normalized.match(/https?:\/\/ptscps\.com\.vn\/wp-content\/uploads\/[^"'\s<>,}]+?\.(?:png|jpe?g|webp|avif)/gi)||[];
     const candidates=matches.map(cleanSrc).filter(Boolean).filter(x=>x!==first);
     if(response.status()===200&&candidates.length){
       const picked=candidates[0];
