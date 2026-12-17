@@ -10,7 +10,10 @@ if (!is_file($ptscps_ls_file)) return;
 require_once $ptscps_ls_file;
 
 function ptscps_ls_safe_front() {
-    return is_front_page() && !is_admin() && !wp_doing_ajax()
+    // WordPress may treat /e as a translated front page. Cut over ONLY /.
+    $uri = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '';
+    $path = wp_parse_url($uri, PHP_URL_PATH);
+    return $path === '/' && is_front_page() && !is_admin() && !wp_doing_ajax()
         && !is_feed() && !is_preview() && !isset($_GET['elementor-preview'])
         && !(defined('REST_REQUEST') && REST_REQUEST)
         && !(function_exists('is_customize_preview') && is_customize_preview());
@@ -29,6 +32,50 @@ function ptscps_ls_slide_count() {
     }
     return $good;
 }
+function ptscps_ls_remove_sr7_boot($html) {
+    if (!is_string($html) || !ptscps_ls_active()) return $html;
+    // SR7's inline bootstrap assumes SR7_1_1 exists. Once the DOM widget is
+    // replaced, leaving it alive raises a getElementsByTagName null error.
+    $html = preg_replace_callback('~<script\b[^>]*>[\s\S]*?</script>~i',
+        static function ($matches) {
+            $tag = $matches[0];
+            if (preg_match('~<script\b[^>]*\bsrc\s*=~i', $tag)) {
+                return preg_match('~\bsrc\s*=\s*(["\'])[^"\']*/revslider/[^"\']*\1~i', $tag) ? '' : $tag;
+            }
+            return preg_match('~(?:\bSR7\b|\b_tpt\b|\bRS_MODULES\b)~i', $tag) ? '' : $tag;
+        }, $html);
+    // SR7-specific font/CSS are unused on the custom hero, but keep all
+    // Elementor/Jannah resources and the existing dynamic image preload.
+    $html = preg_replace('~<link\b[^>]*\bhref\s*=\s*(["\'])[^"\']*/revslider/[^"\']*\1[^>]*>~i', '', $html);
+    return $html;
+}
+/* Capture native SR7 boot emitted by wp_head, including module height,
+ * core bootstrap and inline resource registrations. Nested inside the
+ * existing head CSS bundling output buffers. */
+add_action('wp_head', static function () {
+    if (!ptscps_ls_active()) return;
+    $GLOBALS['ptscps_ls_head_buffer_level'] = ob_get_level() + 1;
+    ob_start();
+}, -999995);
+add_action('wp_head', static function () {
+    if (!isset($GLOBALS['ptscps_ls_head_buffer_level']) ||
+        ob_get_level() !== $GLOBALS['ptscps_ls_head_buffer_level']) return;
+    unset($GLOBALS['ptscps_ls_head_buffer_level']);
+    echo ptscps_ls_remove_sr7_boot(ob_get_clean());
+}, 999995);
+/* Slider Revolution also prints its SR7.JSON module initializer from
+ * wp_footer even if the global sr7.js handle has been dequeued. */
+add_action('wp_footer', static function () {
+    if (!ptscps_ls_active()) return;
+    $GLOBALS['ptscps_ls_footer_buffer_level'] = ob_get_level() + 1;
+    ob_start();
+}, -999995);
+add_action('wp_footer', static function () {
+    if (!isset($GLOBALS['ptscps_ls_footer_buffer_level']) ||
+        ob_get_level() !== $GLOBALS['ptscps_ls_footer_buffer_level']) return;
+    unset($GLOBALS['ptscps_ls_footer_buffer_level']);
+    echo ptscps_ls_remove_sr7_boot(ob_get_clean());
+}, 999995);
 function ptscps_ls_replace_native($html) {
     if (!ptscps_ls_active() || !is_string($html)
         || false === strpos($html, '<sr7-module')
@@ -44,7 +91,8 @@ function ptscps_ls_replace_native($html) {
             static function ($match) use ($new) { return $new; },
             $html, 1, $matches
         );
-        return $matches === 1 && is_string($updated) ? $updated : $html;
+        return $matches === 1 && is_string($updated)
+            ? ptscps_ls_remove_sr7_boot($updated) : $html;
     } finally { $busy = false; }
 }
 add_filter('elementor/widget/render_content', static function($content) {
