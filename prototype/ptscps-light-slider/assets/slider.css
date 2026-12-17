@@ -1,0 +1,82 @@
+/* PTSCPS Lightweight Slider v0.1.0; first frame requires zero JavaScript. */
+.ptscps-light-slider {
+  position:relative;
+  width:100%;
+  aspect-ratio:var(--ptscps-slide-ratio,16/5);
+  overflow:hidden;
+  isolation:isolate;
+  background:#e9eef2;
+}
+.ptscps-light-slider__track,
+.ptscps-light-slider__slide,
+.ptscps-light-slider__link,
+.ptscps-light-slider picture,
+.ptscps-light-slider img {
+  display:block;
+  width:100%;
+  height:100%;
+}
+.ptscps-light-slider__track {position:relative}
+.ptscps-light-slider__slide {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .35s ease;
+}
+.ptscps-light-slider__slide.is-active {
+  z-index:1;
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
+.ptscps-light-slider img {object-fit:cover;object-position:center}
+.ptscps-light-slider__caption {
+  position:absolute;
+  inset:auto 0 0;
+  padding:1rem clamp(1rem,3vw,3rem);
+  color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.55));
+  font-size:clamp(.85rem,1.8vw,1.25rem);
+}
+.ptscps-light-slider__controls {
+  position:absolute;
+  z-index:3;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  pointer-events:none;
+  padding:0 clamp(.25rem,1.5vw,1rem);
+}
+.ptscps-light-slider__controls button {
+  pointer-events:auto;
+  border:0;
+  border-radius:100%;
+  min-width:44px;
+  min-height:44px;
+  width:44px;
+  height:44px;
+  color:#fff;
+  background:rgba(0,0,0,.44);
+  font:normal 26px/1 system-ui,sans-serif;
+  cursor:pointer;
+}
+.ptscps-light-slider__controls button:hover,
+.ptscps-light-slider__controls button:focus-visible {
+  background:rgba(0,0,0,.68);
+  outline-offset:3px;
+}
+.ptscps-light-slider__controls .ptscps-light-slider__toggle {
+  position:absolute;
+  inset:auto 1rem 1rem auto;
+  font-size:18px;
+}
+@media(max-width:767px) {
+  .ptscps-light-slider {aspect-ratio:16/9}
+  .ptscps-light-slider__caption {padding:.65rem 1rem}
+}
+@media(prefers-reduced-motion:reduce) {
+  .ptscps-light-slider__slide {transition:none}
+}
