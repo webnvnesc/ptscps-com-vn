@@ -1,0 +1,32 @@
+name: PTSCPS Lightweight Slider Prototype - syntax and browser QA (no deploy)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'prototype/ptscps-light-slider/**'
+      - '.github/workflows/ptscps-light-slider-prototype-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-and-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax and zero-JS first-paint preflight
+        run: |
+          php -l prototype/ptscps-light-slider/ptscps-light-slider.php
+          node --check prototype/ptscps-light-slider/assets/slider.js
+          node --check prototype/ptscps-light-slider/assets/admin.js
+          node --check prototype/ptscps-light-slider/test-browser.cjs
+          wc -c prototype/ptscps-light-slider/assets/slider.js prototype/ptscps-light-slider/assets/slider.css
+      - name: Install local browser test runner
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Test mobile and desktop HTML/CSS/JS with lazy later slides
+        run: node prototype/ptscps-light-slider/test-browser.cjs
