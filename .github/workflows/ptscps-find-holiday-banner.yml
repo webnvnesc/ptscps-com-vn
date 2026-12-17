@@ -1,0 +1,69 @@
+name: PTSCPS locate holiday banner read only
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ptscps-find-holiday-banner.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Public website DOM, fetch initiators, and Media REST
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({headless:true,args:['--no-sandbox']});
+            try {
+              const p=await b.newPage({viewport:{width:1440,height:900}});
+              const needle='banner-1024x204.png', hits=[];
+              const cdp=await p.context().newCDPSession(p);
+              await cdp.send('Network.enable');
+              cdp.on('Network.requestWillBeSent', evt => {
+                if(evt.request.url.includes('banner-1024x204')||evt.request.url.includes('/2024/12/banner.')){
+                  hits.push({url:evt.request.url,initiator:evt.initiator?.type,stack:evt.initiator?.stack?.callFrames?.slice(0,3).map(x=>({url:x.url,fn:x.functionName}))});
+                }
+              });
+              const u='https://ptscps.com.vn/';
+              const response=await p.goto(u,{waitUntil:'domcontentloaded',timeout:75000});
+              await p.waitForTimeout(4000);
+              const documentInfo=await p.evaluate(n=>{
+                 const html=document.documentElement.outerHTML;
+                 const matches=[...document.querySelectorAll('img,source,a,[style]')].filter(e=>(e.outerHTML||'').includes('banner-1024x204'));
+                 return {url:location.href,htmlHas:html.includes(n),shortMatches:matches.slice(0,10).map(e=>({outer:e.outerHTML.slice(0,1500),parent:e.parentElement?.outerHTML.slice(0,1600)})),
+                 scripts:[...document.scripts].filter(e=>e.textContent?.includes(n)).map(e=>e.outerHTML.slice(0,1500))};
+              },needle);
+              console.log('HOLIDAY_HOME '+JSON.stringify({status:response?.status(),dom:documentInfo,requests:hits}).slice(0,14000));
+              for(const path of [
+                '/wp-content/uploads/2024/12/banner-1024x204.png',
+                '/wp-json/wp/v2/media?search=banner&per_page=100',
+                '/wp-json/wp/v2/search?search=Gi%C3%A1ng%20sinh&per_page=30'
+              ]) {
+                try {
+                  const response=await p.request.get(u.replace(/\/$/,'')+path,{timeout:25000});
+                  const type=response.headers()['content-type']||'';
+                  let data=type.includes('json')?await response.json():null;
+                  if(Array.isArray(data))data=data.map(x=>({id:x.id,date:x.date,slug:x.slug,title:x.title?.rendered,source_url:x.source_url,link:x.link,post:x.post,description:x.description?.rendered?.slice(0,130),url:x.url}));
+                  console.log('HOLIDAY_URL '+JSON.stringify({path,status:response.status(),type,bytes:(await response.body()).length,data}).slice(0,13000));
+                }catch(e){console.log('HOLIDAY_FETCH_ERROR '+JSON.stringify({path,error:String(e).slice(0,450)}));}
+              }
+              for(const url of ['https://ptscps.com.vn/e/','https://ptscps.com.vn/tin-tuc/']){
+                try {
+                  const response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:65000});
+                  const info=await p.evaluate(n=>({has:document.documentElement.outerHTML.includes(n),matches:[...document.querySelectorAll('img')].filter(e=>e.src.includes(n)).map(e=>e.outerHTML.slice(0,800))}),needle);
+                  console.log('HOLIDAY_PAGE '+JSON.stringify({url,status:response?.status(),...info}));
+                }catch(e){console.log('HOLIDAY_PAGE_ERROR '+JSON.stringify({url,error:String(e).slice(0,320)}));}
+              }
+            }finally{await b.close()}
+          })().catch(e=>{console.error('HOLIDAY_FATAL '+e.stack);process.exitCode=1})
+          JS
