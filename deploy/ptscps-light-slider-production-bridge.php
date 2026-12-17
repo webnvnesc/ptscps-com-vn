@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PTSCPS Lightweight Slider Production Bridge
  * Description: Controlled SR7-to-native WP slide migration and reversible homepage cutover. Existing SR7 records are untouched.
- * Version: 1.0.0
+ * Version: 1.0.1
  */
 if (!defined('ABSPATH')) exit;
 $ptscps_ls_file = WP_CONTENT_DIR . '/plugins/ptscps-light-slider/ptscps-light-slider.php';
@@ -91,8 +91,12 @@ function ptscps_ls_replace_native($html) {
             static function ($match) use ($new) { return $new; },
             $html, 1, $matches
         );
-        return $matches === 1 && is_string($updated)
-            ? ptscps_ls_remove_sr7_boot($updated) : $html;
+        if ($matches !== 1 || !is_string($updated)) return $html;
+        // The old SR7 Elementor widget also emits an empty layout-fix paragraph.
+        // Remove it only when the custom slider has replaced SR7 on exact /.
+        // Jannah's generic p margin-bottom otherwise leaves a visible gap.
+        $updated = preg_replace('~<p\\s+class=(["\\\'])rs-p-wp-fix\\1\\s*>\\s*</p>~i', '', $updated);
+        return ptscps_ls_remove_sr7_boot($updated);
     } finally { $busy = false; }
 }
 add_filter('elementor/widget/render_content', static function($content) {
