@@ -1,0 +1,45 @@
+name: PTSCPS benchmark custom lightweight hero versus SR7 - no deploy
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ptscps-light-slider-performance-ab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, desktop]
+    env:
+      PTSCPS_PROBE_DEVICE: ${{ matrix.device }}
+      PTSCPS_PROBE_CYCLES: '3'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium, HTML parser and Lighthouse
+        run: |
+          printf '%s\n' '{"name":"ptscps-light-slider-ab","private":true,"version":"1.0.0","overrides":{"puppeteer-core":"25.17.0"}}' > package.json
+          npm install --no-save --no-audit --no-fund playwright cheerio lighthouse@13.5.0
+          npx playwright install --with-deps chromium
+      - name: Chrome-only A B compare SI FCP LCP CLS TBT and network
+        run: |
+          node --check prototype/ptscps-light-slider/test-performance-ab.cjs
+          node prototype/ptscps-light-slider/test-performance-ab.cjs > light-slider-ab.log 2>&1 || { tail -n 35 light-slider-ab.log; exit 1; }
+          grep '^PTSCPS_LIGHT_AB_SUMMARY' light-slider-ab.log
+      - name: Archive native and custom Lighthouse JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptscps-light-slider-${{ matrix.device }}-three-pairs
+          path: |
+            ptscps-light-slider-benchmark-${{ matrix.device }}/
+            light-slider-ab.log
+          retention-days: 21
+          if-no-files-found: ignore
