@@ -27,6 +27,7 @@ jobs:
           php -l prototype/ptscps-light-slider/ptscps-light-slider.php
           php -l deploy/ptscps-light-slider-production-bridge.php
           python3 -m py_compile scripts/ptscps-slider-style-update.py
+          node --check prototype/ptscps-light-slider/assets/slider.js
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -59,15 +60,55 @@ jobs:
                   const a=prev?.getBoundingClientRect(),b=next?.getBoundingClientRect();
                   const box=image?.closest('picture')?.getBoundingClientRect(), imgRect=image?.getBoundingClientRect(), slide=image?.closest('.ptscps-light-slider__slide');
                   const bg=slide&&getComputedStyle(slide).backgroundImage;
+                  const solid=slide&&getComputedStyle(slide).backgroundColor;
                   const imgHeight=imgRect?.height, boxHeight=box?.height;
-                  return {leftover,fit:image&&getComputedStyle(image).objectFit,imgHeight,boxHeight,background:bg,slideTop:slide?.getBoundingClientRect().top,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
+                  return {solid,leftover,fit:image&&getComputedStyle(image).objectFit,imgHeight,boxHeight,background:bg,slideTop:slide?.getBoundingClientRect().top,prevSvg:!!prev?.querySelector('svg'),nextSvg:!!next?.querySelector('svg'),prevW:a?.width,prevH:a?.height,nextW:b?.width,nextH:b?.height,centerDelta:a&&b?Math.abs(a.y+a.height/2-b.y-b.height/2):999};
                 });
                 console.log('PTSCPS_SLIDER_STYLE_QA '+JSON.stringify({width,...result}));
-                if(result.leftover!==0||result.fit!=='contain'||Math.abs(result.imgHeight-result.boxHeight)>1||!result.background?.includes('gradient')||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
+                if(result.solid!=='rgb(38, 60, 124)'||result.leftover!==0||result.fit!=='contain'||Math.abs(result.imgHeight-result.boxHeight)>1||result.background!=='none'||!result.prevSvg||!result.nextSvg||result.prevW!==48||result.prevH!==48||result.nextW!==48||result.nextH!==48||result.centerDelta>1)throw Error('Slider styling regression on '+width);
                 await page.close();
               }
             }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - name: Assert autoplay works after hover and arrow focus, and pause holds
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--no-sandbox']});
+            try{
+              for(const width of [412,1440]){
+                const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'no-preference'});
+                await page.goto('https://ptscps.com.vn/',{waitUntil:'networkidle',timeout:80000});
+                const slider=page.locator('.ptscps-light-slider');
+                await slider.scrollIntoViewIfNeeded();
+                await slider.hover();
+                const active=()=>page.locator('.ptscps-light-slider__slide.is-active').getAttribute('aria-label');
+                const before=await active();
+                await page.waitForFunction(label=>{
+                  const s=document.querySelector('.ptscps-light-slider__slide.is-active');
+                  return s && s.getAttribute('aria-label')!==label;
+                },before,{timeout:14000});
+                const after=await active();
+                await page.locator('.ptscps-light-slider__next').click();
+                const clicked=await active();
+                await page.waitForFunction(label=>{
+                  const s=document.querySelector('.ptscps-light-slider__slide.is-active');
+                  return s && s.getAttribute('aria-label')!==label;
+                },clicked,{timeout:14000});
+                const resumed=await active();
+                const pause=page.locator('.ptscps-light-slider__toggle');
+                await pause.click();
+                const pausedAt=await active();
+                await page.waitForTimeout(6300);
+                const stayed=await active();
+                console.log('PTSCPS_AUTOPLAY_QA '+JSON.stringify({width,before,after,clicked,resumed,pausedAt,stayed}));
+                if(pausedAt!==stayed)throw Error('Explicit pause did not hold at width '+width);
+                await page.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
           JS
       - name: Restore old files if any gate failed
         if: failure()
@@ -86,4 +127,4 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-# Guard production removal of only the old SR7 empty p.rs-p-wp-fix spacer.
+# Deploy CSS and autoplay JS; verify 5.5s advance while hovered/focused and manual pause.
